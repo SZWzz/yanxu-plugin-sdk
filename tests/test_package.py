@@ -115,3 +115,17 @@ def test_pack_excludes_repository_files(tmp_path: Path):
     info = pack_package(source, key, tmp_path / "demo.yxplugin")
 
     assert not any(path.startswith("tests/") for path in info.files)
+
+
+def test_provider_read_permission_is_part_of_the_format(tmp_path: Path):
+    key = tmp_path / "key.json"
+    keygen(key)
+    source = _source(tmp_path, {
+        "schema": 1, "id": "demo_plugin", "name": "Demo", "version": "1.0.0",
+        "entry": "plugin.main:Plugin", "publisher": "Yanxu Story",
+        "permissions": ["provider:read", "network", "log"],
+    })
+
+    info = pack_package(source, key, tmp_path / "demo.yxplugin")
+
+    assert info.manifest["permissions"] == ["provider:read", "network", "log"]

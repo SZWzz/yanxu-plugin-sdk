@@ -41,6 +41,7 @@ ALLOWED_PERMISSIONS = frozenset({
     "ui:pages",
     "story:read",
     "story:propose",
+    "provider:read",
 })
 ROOT_FILES = frozenset({"manifest.json", "signature.json"})
 ROOT_PREFIXES = ("plugin/", "wheels/")

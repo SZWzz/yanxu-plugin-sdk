@@ -1,0 +1,57 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the tag matches the package version
+        run: |
+          set -eu
+          python - <<'PY'
+          import os, pathlib, sys, tomllib
+          version = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+          tag = os.environ["GITHUB_REF_NAME"]
+          if tag != "v" + version:
+              sys.exit(f"tag {tag} does not match pyproject version {version}")
+          PY
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e ".[dev]"
+      - run: ruff check .
+      - run: pytest
+      - name: Build the wheel from the tagged source
+        run: python -m pip wheel . --no-deps --wheel-dir dist
+      - name: Check the wheel and write checksums
+        run: |
+          set -eu
+          python - <<'PY'
+          import pathlib, zipfile
+          wheels = sorted(pathlib.Path("dist").glob("*.whl"))
+          if len(wheels) != 1:
+              raise SystemExit(f"expected one wheel, got {wheels}")
+          with zipfile.ZipFile(wheels[0]) as archive:
+              names = archive.namelist()
+          for required in ("yanxu_plugin_sdk/__init__.py", "yanxu_plugin_sdk/package.py"):
+              if required not in names:
+                  raise SystemExit(f"wheel is missing {required}")
+          if any(name.startswith(("tests/", "dist/")) for name in names):
+              raise SystemExit("wheel contains tests or build output")
+          PY
+          (cd dist && sha256sum ./*.whl > SHA256SUMS)
+          cat dist/SHA256SUMS
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.whl
+            dist/SHA256SUMS
+          generate_release_notes: true
